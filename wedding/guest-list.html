@@ -66,7 +66,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* table */
 .tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips { display: grid; gap: 6px; }
+.chiprow { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font-variant-numeric: tabular-nums; }
 .chip.on { background: var(--maroon); border-color: var(--maroon); color: var(--surface); font-weight: 700; }
 .showing { min-height: 1.2em; }
@@ -160,7 +161,7 @@ const GROUPS = [
 ];
 const colorOf = g => (GROUPS.find(x => x.key === g) || GROUPS[GROUPS.length - 1]).color;
 
-let col = null, guests = [], filter = null, stayFilter = "", query = "", lastUndo = null, flashSn = null;
+let col = null, guests = [], filter = null, hotelF = "", dayF = "", query = "", lastUndo = null, flashSn = null;
 const $ = id => document.getElementById(id);
 const docId = sn => "g" + String(sn).padStart(4, "0");
 
@@ -291,37 +292,50 @@ function renderTotals() {
   });
 }
 
-const STAY_FILTERS = [
-  { key: "", label: "All" },
+const HOTEL_FILTERS = [
+  { key: "", label: "Any stay" },
   { key: "h1", label: "Hotel 1", test: x => x.hotel === "Hotel 1" },
   { key: "h2", label: "Hotel 2", test: x => x.hotel === "Hotel 2" },
   { key: "h3", label: "Hotel 3", test: x => x.hotel === "Hotel 3" },
   { key: "local", label: "Local – no room", test: x => x.hotel === "No hotel" },
   { key: "nohotel", label: "Hotel not set", test: x => !x.hotel },
+];
+const DAY_FILTERS = [
+  { key: "", label: "Any day" },
   { key: "d1", label: "Coming Day 1", test: x => x.attend === "Day 1" || x.attend === "Both days" },
   { key: "d2", label: "Coming Day 2", test: x => x.attend === "Day 2" || x.attend === "Both days" },
+  { key: "d1only", label: "Day 1 only", test: x => x.attend === "Day 1" },
+  { key: "d2only", label: "Day 2 only", test: x => x.attend === "Day 2" },
   { key: "both", label: "Both days", test: x => x.attend === "Both days" },
   { key: "noday", label: "Day not set", test: x => !x.attend },
 ];
+const pass = (list, key, x) => { const f = list.find(z => z.key === key); return !f || !f.test || f.test(x); };
 function renderChips() {
   const box = $("chips"); box.textContent = "";
-  for (const f of STAY_FILTERS) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (stayFilter === f.key ? " on" : "");
-    b.setAttribute("aria-pressed", stayFilter === f.key ? "true" : "false");
-    const n = f.test ? guests.filter(f.test).length : guests.length;
-    b.textContent = f.label + " · " + n;
-    b.onclick = () => { stayFilter = f.key; renderChips(); renderRows(); };
-    box.append(b);
-  }
+  const row = (list, cur, other, set, label) => {
+    const r = document.createElement("div"); r.className = "chiprow"; r.setAttribute("role", "group"); r.setAttribute("aria-label", label);
+    for (const f of list) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (cur === f.key ? " on" : "");
+      b.setAttribute("aria-pressed", cur === f.key ? "true" : "false");
+      const base = guests.filter(other);
+      const n = f.test ? base.filter(f.test).length : base.length;
+      b.textContent = f.label + " · " + n;
+      b.onclick = () => { set(f.key); renderChips(); renderRows(); };
+      r.append(b);
+    }
+    box.append(r);
+  };
+  row(HOTEL_FILTERS, hotelF, x => pass(DAY_FILTERS, dayF, x), k => hotelF = k, "Filter by where they stay");
+  row(DAY_FILTERS, dayF, x => pass(HOTEL_FILTERS, hotelF, x), k => dayF = k, "Filter by day");
 }
 function filterLabel() {
-  return [filter, (STAY_FILTERS.find(f => f.key === stayFilter && f.key) || {}).label, query && "“" + query + "”"].filter(Boolean).join(" · ");
+  const lab = (list, key) => key ? (list.find(f => f.key === key) || {}).label : "";
+  return [filter, lab(HOTEL_FILTERS, hotelF), lab(DAY_FILTERS, dayF), query && "“" + query + "”"].filter(Boolean).join(" · ");
 }
 
 function visibleGuests() {
   const q = query.toLowerCase();
-  const sf = STAY_FILTERS.find(f => f.key === stayFilter);
-  return guests.filter(x => (!filter || (x.relation || "Not decided") === filter) && (!sf || !sf.test || sf.test(x)) &&
+  return guests.filter(x => (!filter || (x.relation || "Not decided") === filter) && pass(HOTEL_FILTERS, hotelF, x) && pass(DAY_FILTERS, dayF, x) &&
     (!q || (x.name || "").toLowerCase().includes(q) || (x.hindi || "").includes(query) || String(x.sn) === q));
 }
 
@@ -453,7 +467,7 @@ if (tts) { tts.getVoices(); tts.onvoiceschanged = () => tts.getVoices(); }
 
 function guestSpeech() {
   const sum = list => [list.reduce((a, x) => a + (+x.persons || 0), 0), list.reduce((a, x) => a + (+x.rooms || 0), 0)];
-  if (filter || query || stayFilter) {
+  if (filter || query || hotelF || dayF) {
     const list = visibleGuests();
     if (!list.length) return "No guests match this filter.";
     const [p, r] = sum(list);
