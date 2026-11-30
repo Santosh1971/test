@@ -200,8 +200,8 @@ function parseCommand(text) {
   const at = s.match(/\b(?:both days|dono din|all days|day\s*(?:1|one)\s*(?:and|&|,)\s*(?:day\s*)?(?:2|two))\b/i)
           || s.match(/\b(?:day\s*(?:1|one)|first day|pehla din|pehle din)\b/i) || s.match(/\b(?:day\s*(?:2|two)|second day|dusra din|dusre din)\b/i);
   if (at) { const w = at[0].toLowerCase(); out.attend = /both|dono|all|and|&|,/.test(w) ? "Both days" : /1|one|first|pehl/.test(w) ? "Day 1" : "Day 2"; s = s.replace(at[0], " "); }
-  const h = s.match(/\bhotel\s*(?:no\.?\s*)?(1|2|one|two)\b/i);
-  if (h) { out.hotel = /^(1|one)$/i.test(h[1]) ? "Hotel 1" : "Hotel 2"; s = s.replace(h[0], " "); }
+  const h = s.match(/\bhotel\s*(?:no\.?\s*)?(1|2|3|one|two|three)\b/i);
+  if (h) { out.hotel = /^(1|one)$/i.test(h[1]) ? "Hotel 1" : /^(2|two)$/i.test(h[1]) ? "Hotel 2" : "Hotel 3"; s = s.replace(h[0], " "); }
   else { const nh = s.match(/\b(?:no hotel|own arrangement|local|no stay|no room)\b/i); if (nh) { out.hotel = "No hotel"; s = s.replace(nh[0], " "); } }
   const d = s.match(new RegExp("\\b" + NUM + "\\s*(?:days?|din)\\b", "i"));
   if (d && (toNum(d[1]) === 1 || toNum(d[1]) === 2)) { out.stay = toNum(d[1]) === 1 ? "1 day" : "2 days"; s = s.replace(d[0], " "); }
@@ -295,6 +295,7 @@ const STAY_FILTERS = [
   { key: "", label: "All" },
   { key: "h1", label: "Hotel 1", test: x => x.hotel === "Hotel 1" },
   { key: "h2", label: "Hotel 2", test: x => x.hotel === "Hotel 2" },
+  { key: "h3", label: "Hotel 3", test: x => x.hotel === "Hotel 3" },
   { key: "local", label: "Local – no room", test: x => x.hotel === "No hotel" },
   { key: "nohotel", label: "Hotel not set", test: x => !x.hotel },
   { key: "d1", label: "Coming Day 1", test: x => x.attend === "Day 1" || x.attend === "Both days" },
@@ -348,7 +349,7 @@ function renderRows() {
       '<td class="num"><input type="number" min="0" inputmode="numeric" aria-label="Rooms"></td>' +
       '<td class="rel"><select aria-label="Related to"></select></td>' +
       '<td class="stay"><select aria-label="Coming on" class="att"><option value="">—</option><option>Day 1</option><option>Day 2</option><option>Both days</option></select></td>' +
-      '<td class="stay"><select aria-label="Hotel"><option value="">—</option><option>Hotel 1</option><option>Hotel 2</option><option value="No hotel">Local</option></select></td>' +
+      '<td class="stay"><select aria-label="Hotel"><option value="">—</option><option>Hotel 1</option><option>Hotel 2</option><option>Hotel 3</option><option value="No hotel">Local</option></select></td>' +
       '<td class="stay"><select aria-label="Days of stay"><option value="">—</option><option>1 day</option><option>2 days</option></select></td>' +
       '<td class="rno"><input aria-label="Room number" placeholder="—"></td>' +
       '<td class="act"><button type="button" title="Delete row" aria-label="Delete row">×</button></td>';
@@ -393,7 +394,7 @@ function render() {
   $("sub").textContent = guests.length + " entries · " + persons + " persons · " + rooms + " rooms" + (unknown ? " · " + unknown + " entries still need a head count" : "");
   renderTotals(); renderHotels(); renderChips(); renderRows();
 }
-const BOOKED = { "Hotel 1": 60, "Hotel 2": 13 };
+const BOOKED = { "Hotel 1": 60, "Hotel 2": 13, "Hotel 3": 3 };
 function hotelStats(name) {
   const l = guests.filter(x => x.hotel === name);
   return { entries: l.length, persons: l.reduce((a, x) => a + (+x.persons || 0), 0), rooms: l.reduce((a, x) => a + (+x.rooms || 0), 0),
