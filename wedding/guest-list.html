@@ -318,6 +318,7 @@ const DAY_FILTERS = [
   { key: "d2only", label: "Day 2 only", test: x => x.attend === "Day 2" },
   { key: "both", label: "Both days", test: x => x.attend === "Both days" },
   { key: "noday", label: "Day not set", test: x => !x.attend },
+  { key: "lunch", label: "Day 2 Haldi lunch", test: x => (x.attend === "Day 2" || x.attend === "Both days") && x.hotel !== "No hotel" },
 ];
 const pass = (list, key, x) => { const f = list.find(z => z.key === key); return !f || !f.test || f.test(x); };
 function renderChips() {
@@ -326,11 +327,11 @@ function renderChips() {
   const cols = [HOTEL_FILTERS[4], HOTEL_FILTERS[1], HOTEL_FILTERS[2], HOTEL_FILTERS[3]];
   if (guests.some(x => !x.hotel)) cols.push(HOTEL_FILTERS[5]);
   cols.push(HOTEL_FILTERS[0]);
-  const rows = [DAY_FILTERS[1], DAY_FILTERS[2]];
+  const rows = [DAY_FILTERS[1], DAY_FILTERS[2], DAY_FILTERS[7]];
   if (guests.some(x => !x.attend)) rows.push(DAY_FILTERS[6]);
   rows.push(DAY_FILTERS[0]);
   const colName = { "": "All", "local": "Local", "nohotel": "Hotel not set" };
-  const rowName = { "d1": "Coming Day 1 (3 Dec)", "d2": "Coming Day 2 (4 Dec)", "noday": "Day not set", "": "Everyone" };
+  const rowName = { "d1": "Coming Day 1 (3 Dec)", "d2": "Coming Day 2 (4 Dec)", "lunch": "Day 2 Haldi lunch (no locals)", "noday": "Day not set", "": "Everyone" };
   const t = document.createElement("table"); t.className = "who";
   const head = document.createElement("tr"); head.innerHTML = "<th>Persons</th>";
   cols.forEach(c => { const th = document.createElement("th"); th.textContent = colName[c.key] ?? c.label; head.append(th); });
