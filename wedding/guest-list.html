@@ -78,6 +78,12 @@ table.who td { padding: 0; border: 0; }
 .cellbtn.tot { background: var(--bg); }
 .cellbtn.on { background: var(--maroon); border-color: var(--maroon); color: var(--surface); }
 .cellbtn.on small { color: var(--surface); }
+table.who td.plate { display: table-cell; text-align: center; padding: 6px 10px; min-width: 84px; border: 1.5px dashed var(--line); border-radius: 8px; }
+table.who td.plate b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+table.who td.plate small { display: block; font-size: .7rem; color: var(--muted); }
+table.who td.plate.over { border-color: var(--err); }
+table.who td.plate.over b { color: var(--err); }
+table.who th.pl { color: var(--maroon); }
 .chip { font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font-variant-numeric: tabular-nums; }
 .chip.on { background: var(--maroon); border-color: var(--maroon); color: var(--surface); font-weight: 700; }
 .showing { min-height: 1.2em; }
@@ -321,6 +327,7 @@ const DAY_FILTERS = [
   { key: "lunch", label: "Day 2 Haldi lunch", test: x => (x.attend === "Day 2" || x.attend === "Both days") && x.hotel !== "No hotel" },
 ];
 const pass = (list, key, x) => { const f = list.find(z => z.key === key); return !f || !f.test || f.test(x); };
+const COMMITTED = { d1: { plates: 150, rate: 1800 }, d2: { plates: 170, rate: 2500 }, lunch: { plates: 130, rate: 1500 } };
 function renderChips() {
   const box = $("chips"); box.textContent = "";
   const P = l => l.reduce((a, x) => a + (+x.persons || 0), 0);
@@ -329,12 +336,12 @@ function renderChips() {
   cols.push(HOTEL_FILTERS[0]);
   const rows = [DAY_FILTERS[1], DAY_FILTERS[2], DAY_FILTERS[7]];
   if (guests.some(x => !x.attend)) rows.push(DAY_FILTERS[6]);
-  rows.push(DAY_FILTERS[0]);
   const colName = { "": "All", "local": "Local", "nohotel": "Hotel not set" };
   const rowName = { "d1": "Coming Day 1 (3 Dec)", "d2": "Coming Day 2 (4 Dec)", "lunch": "Day 2 Haldi lunch (no locals)", "noday": "Day not set", "": "Everyone" };
   const t = document.createElement("table"); t.className = "who";
   const head = document.createElement("tr"); head.innerHTML = "<th>Persons</th>";
   cols.forEach(c => { const th = document.createElement("th"); th.textContent = colName[c.key] ?? c.label; head.append(th); });
+  ["Plates committed", "Extra plates"].forEach(h => { const th = document.createElement("th"); th.className = "pl"; th.textContent = h; head.append(th); });
   const thead = document.createElement("thead"); thead.append(head); t.append(thead);
   const tbody = document.createElement("tbody");
   for (const r of rows) {
@@ -353,6 +360,17 @@ function renderChips() {
       b.onclick = () => { if (on) { hotelF = ""; dayF = ""; } else { hotelF = c.key; dayF = r.key; } renderChips(); renderRows(); };
       td.append(b); tr.append(td);
     }
+    const cm = COMMITTED[r.key], all = P(guests.filter(x => pass(DAY_FILTERS, r.key, x)));
+    const t1 = document.createElement("td"), t2 = document.createElement("td");
+    t1.className = t2.className = "plate";
+    if (cm) {
+      const extra = Math.max(all - cm.plates, 0);
+      t1.innerHTML = "<b></b><small>plates</small>"; t1.querySelector("b").textContent = cm.plates;
+      t2.innerHTML = "<b></b><small></small>"; t2.querySelector("b").textContent = extra;
+      t2.querySelector("small").textContent = extra ? "≈ ₹" + (extra * cm.rate).toLocaleString("en-IN") + " + GST" : "within limit";
+      if (extra) t2.classList.add("over");
+    } else { t1.textContent = "—"; t2.textContent = "—"; }
+    tr.append(t1, t2);
     tbody.append(tr);
   }
   t.append(tbody);
