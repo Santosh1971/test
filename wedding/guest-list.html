@@ -67,13 +67,23 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips { display: grid; gap: 6px; }
-.chiprow { display: flex; gap: 6px; flex-wrap: wrap; }
+.whobox { overflow-x: auto; }
+table.who { min-width: 0; width: auto; table-layout: auto; border-collapse: separate; border-spacing: 4px; }
+table.who th { position: static; border: 0; padding: 4px 6px; font-size: .74rem; text-align: center; background: transparent; }
+table.who th[scope="row"] { text-align: left; color: var(--fg); text-transform: none; letter-spacing: 0; font-size: .88rem; white-space: nowrap; }
+table.who td { padding: 0; border: 0; }
+.cellbtn { display: grid; justify-items: center; min-width: 74px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); }
+.cellbtn b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cellbtn small { font-size: .7rem; color: var(--muted); }
+.cellbtn.tot { background: var(--bg); }
+.cellbtn.on { background: var(--maroon); border-color: var(--maroon); color: var(--surface); }
+.cellbtn.on small { color: var(--surface); }
 .chip { font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font-variant-numeric: tabular-nums; }
 .chip.on { background: var(--maroon); border-color: var(--maroon); color: var(--surface); font-weight: 700; }
 .showing { min-height: 1.2em; }
 .tools input { font: inherit; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); flex: 1 1 200px; min-width: 0; max-width: 340px; }
 .tablebox { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-table { width: 100%; border-collapse: collapse; min-width: 990px; table-layout: fixed; }
+table { width: 100%; border-collapse: collapse; min-width: 790px; table-layout: fixed; }
 td.rel select, td.stay select { font-size: .88rem; padding-inline: 2px; }
 td.nm input { font-weight: 500; }
 th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 10px 8px; border-bottom: 2px solid var(--line); position: sticky; top: 0; background: var(--surface); }
@@ -137,13 +147,13 @@ td.act button:hover { color: var(--err); border-color: var(--line); }
       <input id="search" type="search" placeholder="Search names" aria-label="Search names">
       <span class="row-btns"><button class="btn-ghost" id="speakBtn" type="button" aria-pressed="false">🔊 Read aloud</button> <button class="btn-ghost" id="addBtn" type="button">+ Add guest</button></span>
     </div>
-    <div class="chips" role="group" aria-label="Filter by stay and day" id="chips"></div>
+    <div class="chips" role="group" aria-label="Who is coming" id="chips"></div>
     <div class="showing hint" id="showing" aria-live="polite"></div>
     <div class="tablebox">
       <table>
-        <colgroup><col style="width:44px"><col style="width:250px"><col style="width:72px"><col style="width:64px"><col style="width:128px"><col style="width:108px"><col style="width:100px"><col style="width:88px"><col style="width:96px"><col style="width:36px"></colgroup>
-        <thead><tr><th>SN</th><th>Name</th><th style="text-align:right">Persons</th><th style="text-align:right">Rooms</th><th>Related to</th><th>Coming on</th><th>Hotel</th><th>Stay</th><th>Room no.</th><th><span class="sr" hidden>Delete</span></th></tr></thead>
-        <tbody id="rows"><tr><td colspan="10" class="empty">Loading guests…</td></tr></tbody>
+        <colgroup><col style="width:44px"><col style="width:280px"><col style="width:72px"><col style="width:64px"><col style="width:108px"><col style="width:100px"><col style="width:88px"><col style="width:36px"></colgroup>
+        <thead><tr><th>SN</th><th>Name</th><th style="text-align:right">Persons</th><th style="text-align:right">Rooms</th><th>Coming on</th><th>Hotel</th><th>Stay</th><th><span class="sr" hidden>Delete</span></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="empty">Loading guests…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -312,21 +322,43 @@ const DAY_FILTERS = [
 const pass = (list, key, x) => { const f = list.find(z => z.key === key); return !f || !f.test || f.test(x); };
 function renderChips() {
   const box = $("chips"); box.textContent = "";
-  const row = (list, cur, other, set, label) => {
-    const r = document.createElement("div"); r.className = "chiprow"; r.setAttribute("role", "group"); r.setAttribute("aria-label", label);
-    for (const f of list) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (cur === f.key ? " on" : "");
-      b.setAttribute("aria-pressed", cur === f.key ? "true" : "false");
-      const base = guests.filter(other);
-      const n = f.test ? base.filter(f.test).length : base.length;
-      b.textContent = f.label + " · " + n;
-      b.onclick = () => { set(f.key); renderChips(); renderRows(); };
-      r.append(b);
+  const P = l => l.reduce((a, x) => a + (+x.persons || 0), 0);
+  const cols = [HOTEL_FILTERS[4], HOTEL_FILTERS[1], HOTEL_FILTERS[2], HOTEL_FILTERS[3]];
+  if (guests.some(x => !x.hotel)) cols.push(HOTEL_FILTERS[5]);
+  cols.push(HOTEL_FILTERS[0]);
+  const rows = [DAY_FILTERS[1], DAY_FILTERS[2]];
+  if (guests.some(x => !x.attend)) rows.push(DAY_FILTERS[6]);
+  rows.push(DAY_FILTERS[0]);
+  const colName = { "": "All", "local": "Local", "nohotel": "Hotel not set" };
+  const rowName = { "d1": "Coming Day 1 (3 Dec)", "d2": "Coming Day 2 (4 Dec)", "noday": "Day not set", "": "Everyone" };
+  const t = document.createElement("table"); t.className = "who";
+  const head = document.createElement("tr"); head.innerHTML = "<th>Persons</th>";
+  cols.forEach(c => { const th = document.createElement("th"); th.textContent = colName[c.key] ?? c.label; head.append(th); });
+  const thead = document.createElement("thead"); thead.append(head); t.append(thead);
+  const tbody = document.createElement("tbody");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th"); th.scope = "row"; th.textContent = rowName[r.key]; tr.append(th);
+    for (const c of cols) {
+      const l = guests.filter(x => pass(HOTEL_FILTERS, c.key, x) && pass(DAY_FILTERS, r.key, x));
+      const td = document.createElement("td");
+      const b = document.createElement("button"); b.type = "button";
+      const on = hotelF === c.key && dayF === r.key && (c.key || r.key);
+      b.className = "cellbtn" + (on ? " on" : "") + (!c.key || !r.key ? " tot" : "");
+      b.innerHTML = "<b></b><small></small>";
+      b.querySelector("b").textContent = P(l);
+      b.querySelector("small").textContent = l.length + (l.length === 1 ? " entry" : " entries");
+      b.setAttribute("aria-label", (rowName[r.key]) + ", " + (colName[c.key] ?? c.label) + ": " + P(l) + " persons. Show them");
+      b.onclick = () => { if (on) { hotelF = ""; dayF = ""; } else { hotelF = c.key; dayF = r.key; } renderChips(); renderRows(); };
+      td.append(b); tr.append(td);
     }
-    box.append(r);
-  };
-  row(HOTEL_FILTERS, hotelF, x => pass(DAY_FILTERS, dayF, x), k => hotelF = k, "Filter by where they stay");
-  row(DAY_FILTERS, dayF, x => pass(HOTEL_FILTERS, hotelF, x), k => dayF = k, "Filter by day");
+    tbody.append(tr);
+  }
+  t.append(tbody);
+  const wrap = document.createElement("div"); wrap.className = "whobox"; wrap.append(t); box.append(wrap);
+  const hint = document.createElement("div"); hint.className = "hint";
+  hint.textContent = (hotelF || dayF) ? "Tap the highlighted number again to show everyone." : "Tap a number to see those guests in the list below.";
+  box.append(hint);
 }
 function filterLabel() {
   const lab = (list, key) => key ? (list.find(f => f.key === key) || {}).label : "";
@@ -351,7 +383,7 @@ function renderRows() {
   const lbl = filterLabel();
   $("showing").textContent = lbl ? "Showing " + list.length + " of " + guests.length + " entries (" + lbl + ") · " + list.reduce((a, x) => a + (+x.persons || 0), 0) + " persons · " + list.reduce((a, x) => a + (+x.rooms || 0), 0) + " rooms" : "";
   if (!list.length) {
-    tb.innerHTML = '<tr><td colspan="10" class="empty"></td></tr>';
+    tb.innerHTML = '<tr><td colspan="8" class="empty"></td></tr>';
     tb.querySelector("td").textContent = guests.length ? "No guests match this filter." : "No guests yet. Type \"add\" and a name above to add the first one.";
     return;
   }
@@ -361,11 +393,9 @@ function renderRows() {
     tr.innerHTML = '<td class="sn"></td><td class="nm"><input aria-label="Name"></td>' +
       '<td class="num"><input type="number" min="0" inputmode="numeric" aria-label="Persons"></td>' +
       '<td class="num"><input type="number" min="0" inputmode="numeric" aria-label="Rooms"></td>' +
-      '<td class="rel"><select aria-label="Related to"></select></td>' +
       '<td class="stay"><select aria-label="Coming on" class="att"><option value="">—</option><option>Day 1</option><option>Day 2</option><option>Both days</option></select></td>' +
       '<td class="stay"><select aria-label="Hotel"><option value="">—</option><option>Hotel 1</option><option>Hotel 2</option><option>Hotel 3</option><option value="No hotel">Local</option></select></td>' +
       '<td class="stay"><select aria-label="Days of stay"><option value="">—</option><option>1 day</option><option>2 days</option></select></td>' +
-      '<td class="rno"><input aria-label="Room number" placeholder="—"></td>' +
       '<td class="act"><button type="button" title="Delete row" aria-label="Delete row">×</button></td>';
     tr.querySelector(".sn").textContent = g.sn;
     const [nm, pe, ro] = tr.querySelectorAll("input");
@@ -374,10 +404,6 @@ function renderRows() {
     const td = tr.querySelector(".nm");
     if (g.hindi) { const h = document.createElement("span"); h.className = "hi"; h.textContent = g.hindi; td.append(h); }
     if ((g.name || "").includes("?")) { const c = document.createElement("span"); c.className = "check"; c.textContent = "Check spelling"; td.append(c); }
-    const sel = tr.querySelector("select"); sel.id = "rel-" + g.sn;
-    GROUPS.forEach(gr => { const o = document.createElement("option"); o.value = o.textContent = gr.key; sel.append(o); });
-    sel.value = g.relation || "Not decided";
-    tr.querySelector(".rel").style.setProperty("--gc", "var(" + colorOf(sel.value) + ")");
     const save = async (patch) => {
       try { await col.doc(docId(g.sn)).update(patch); say("Serial no " + g.sn + " saved.", "ok"); }
       catch (e) { say("That change didn't save. " + (e && e.code === "not_granted" ? "You have view-only access." : "Try again."), "err"); }
@@ -385,17 +411,12 @@ function renderRows() {
     nm.onchange = () => { const v = nm.value.trim(); if (v && v !== g.name) save({ name: v, hindi: "" }); };
     pe.onchange = () => save({ persons: pe.value === "" ? null : Math.max(0, parseInt(pe.value, 10) || 0) });
     ro.onchange = () => save({ rooms: ro.value === "" ? null : Math.max(0, parseInt(ro.value, 10) || 0) });
-    sel.onchange = () => save({ relation: sel.value });
     const [as, hs, ds] = tr.querySelectorAll(".stay select");
     as.id = "attend-" + g.sn; as.value = g.attend || ""; as.onchange = () => save({ attend: as.value });
     hs.id = "hotel-" + g.sn; ds.id = "stay-" + g.sn;
     hs.value = g.hotel || ""; ds.value = g.stay || "";
     hs.onchange = () => save({ hotel: hs.value });
     ds.onchange = () => save({ stay: ds.value });
-    const rnIn = tr.querySelector(".rno input"); rnIn.id = "roomno-" + g.sn; rnIn.value = g.roomNo || "";
-    rnIn.onchange = () => save({ roomNo: rnIn.value.trim().toUpperCase() });
-    const others = roomShares(g);
-    if (others.length) { const sh = document.createElement("span"); sh.className = "share"; sh.textContent = "Shared with SN " + others.join(", "); tr.querySelector(".rno").append(sh); }
     tr.querySelector(".act button").onclick = () => runCommand("delete " + g.sn);
     tb.append(tr);
   }
@@ -497,7 +518,7 @@ $("addBtn").addEventListener("click", () => { const i = $("cmdInput"); i.value =
   const db = window.claude ? await window.claude.use("db") : null;
   if (!db) {
     $("sub").textContent = "Sign in to claude.ai to see and edit the guest list.";
-    $("rows").innerHTML = '<tr><td colspan="10" class="empty">The guest list loads once you are signed in.</td></tr>';
+    $("rows").innerHTML = '<tr><td colspan="8" class="empty">The guest list loads once you are signed in.</td></tr>';
     return;
   }
   col = db.collection("guests");
